@@ -38,6 +38,16 @@ npm start
 - Telefon konumu yalnızca formdaki düğmeye dokunup tarayıcı izni verilince alınır. Paylaşıma eklenirse enlem ve boylam kaydedilir ve yol tarifinde hedef olarak kullanılır. Koordinat paylaşılmazsa yer veya bölge adı kullanılır. Mobil tarayıcılar güvenli bağlantı gerektirir. [Tarayıcı konum API’si](https://developer.mozilla.org/en-US/docs/Web/API/Geolocation/getCurrentPosition)
 - Yol tarifi kayıtlı hedefi Google Maps uygulamasında veya tarayıcıda açar. Google Maps URL entegrasyonu için API anahtarı gerekmez. [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started)
 - Favoriler üyeye göre ayrılır ve kullanılan tarayıcıda saklanır.
+- Kayıtta telefon, yaşanılan il ve ilçe isteğe bağlıdır. Bölge listeleri birbirine bağlıdır. Bu bilgileri **Hesabım** bölümünden güncelleyebilir veya temizleyebilirsin. Telefon numarası profil bilgisidir ve SMS doğrulaması uygulanmaz. Telefon, il, ilçe ve e-posta yalnızca hesap sahibinin profilinde görünür.
+- Rota ve yer ayrıntılarındaki **Paylaş** menüsünde WhatsApp, Telegram, X, bağlantı kopyalama ve desteklenen cihazlarda sistem paylaşımı vardır. Bağlantıyı alan kişi doğrulanmış bir hesaba giriş yaptığında ilgili rota veya yer açılır. [Telegram paylaşımı](https://core.telegram.org/widgets/share), [Web Share API](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/share)
+
+### Google ve Apple ile giriş
+
+Sağlayıcılar ayrı ayrı etkinleştirilir. Ayarları proje kökündeki git dışında tutulan `.env` dosyasına ya da sunucu ortamına gir ve sunucuyu yeniden başlat. Gizli anahtarları istemci koduna veya GitHub deposuna ekleme.
+
+- **Google.** Google Cloud’da bir Web application OAuth istemcisi oluştur. Geri dönüş adresi olarak `ROTA_ORIGIN` ile aynı alan adındaki `/api/auth/google/callback` yolunu kaydet. `ROTA_GOOGLE_CLIENT_ID` ve `ROTA_GOOGLE_CLIENT_SECRET` değerlerini sunucuda tanımla. Google yerel geliştirmede kayıtlı localhost dönüş adresini de destekler. [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
+- **Apple.** Apple Developer hesabında Sign in with Apple etkin bir birincil App ID ile ilişkili Services ID oluştur. Web alan adını ve `https://alan-adin/api/auth/apple/callback` dönüş adresini kaydet. Services ID, Team ID, Key ID ve `.p8` özel anahtarının Base64 karşılığını sırasıyla `ROTA_APPLE_CLIENT_ID`, `ROTA_APPLE_TEAM_ID`, `ROTA_APPLE_KEY_ID` ve `ROTA_APPLE_PRIVATE_KEY_BASE64` olarak tanımla. Apple web girişi için HTTPS alan adı gerekir. [Apple web girişi yapılandırması](https://developer.apple.com/documentation/signinwithapple/configuring-your-environment-for-sign-in-with-apple)
+- Aynı e-postayla mevcut bir Rota hesabın varsa önce o hesaba giriş yapıp **Hesabım → Bağlı hesaplar** bölümünden sağlayıcıyı bağla. Google Workspace ya da Gmail dışındaki bazı Google hesaplarında da önce Rota e-posta doğrulaması gerekir. Sağlayıcı erişim ve yenileme belirteçleri Rota’da saklanmaz.
 
 ## Yolculuk takibi ve Reels
 

@@ -8,9 +8,11 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env dev.mjs",
     "build": "vite build",
+    "test": "node --test",
     "start": "node --env-file-if-exists=.env server.mjs"
   },
   "dependencies": {
+    "jose": "6.3.1",
     "react": "19.2.6",
     "react-dom": "19.2.6"
   },

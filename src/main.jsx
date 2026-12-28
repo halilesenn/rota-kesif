@@ -4,10 +4,11 @@ import { categories } from './catalog.js'
 import { api, directions } from './api.js'
 import { Icon } from './icons.jsx'
 import { Hero, PlaceCard, Dialog, PublishForm, Counts, categoryOf } from './ui.jsx'
-import { Account, Activity, VisitorNotes } from './member.jsx'
+import { Account, Activity, Profile, ShareDialog, VisitorNotes } from './member.jsx'
 import { RecommendationPage, matchesSearch } from './recommend.jsx'
 import { routeStops, useJourney } from './journey.js'
 import { TripDialog } from './trip.jsx'
+import { sharedTarget } from './share.js'
 import './style.css'
 
 const tabs = [
@@ -20,6 +21,18 @@ const initialCatalog = { user: null, routes: [], places: [], unread: 0 }
 const collection = (type) => type === 'route' ? 'routes' : 'places'
 const favoriteKey = (id) => `rota:favorites:${id}`
 const guestMessage = 'Rotaların tamamını, durak ayrıntılarını ve ziyaretçi notlarını görmek için giriş yap.'
+const oauthMessages = {
+  unavailable: 'Bu giriş yöntemi şu anda etkin değil.',
+  expired: 'Giriş isteğinin süresi doldu. Yeniden dene.',
+  cancelled: 'Sosyal hesapla giriş iptal edildi.',
+  failed: 'Sosyal hesapla giriş tamamlanamadı. Yeniden dene.',
+  existing_account: 'Bu e-posta bir Rota hesabına bağlı. Önce hesabına giriş yap, ardından Hesabım’dan sosyal hesabını bağla.',
+  email_required: 'Önce e-posta adresini doğrulayarak Rota’ya üye ol. Ardından Hesabım’dan sosyal hesabını bağlayabilirsin.',
+  linked: 'Sosyal hesabın bağlandı.',
+  link_cancelled: 'Hesap bağlama işlemi iptal edildi.',
+  link_failed: 'Sosyal hesap bağlanamadı. Yeniden dene.',
+  connection_exists: 'Bu sağlayıcı hesabı ya da bu giriş yöntemi zaten başka bir bağlantıda kullanılıyor.',
+}
 
 function readFavorites(user) {
   if (!user) return new Set()
@@ -49,7 +62,8 @@ function App() {
   const [liking, setLiking] = useState(false)
   const results = useRef(null)
   const noticeTimer = useRef(null)
-  const openedRouteLink = useRef('')
+  const openedSharedLink = useRef('')
+  const processedOAuth = useRef(false)
   const { routes, places, user } = catalog
   const tracker = useJourney(user?.id, routes, places)
   const tripRoute = routes.find((route) => route.id === tracker.journey?.routeId)
@@ -108,20 +122,40 @@ function App() {
   }, [user])
 
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('rota')
-    if (!id || loadState !== 'ready') return
-    const visit = `${user?.id || 'guest'}:${id}`
-    if (openedRouteLink.current === visit) return
-    openedRouteLink.current = visit
-    setView('routes')
-    if (!user) {
-      askLogin('login', 'Paylaşılan rotanın ayrıntılarını açmak ve rotayı takip etmek için giriş yap.')
+    if (loadState !== 'ready' || processedOAuth.current) return
+    const url = new URL(window.location.href)
+    const status = url.searchParams.get('oauth')
+    if (!status) return
+    processedOAuth.current = true
+    url.searchParams.delete('oauth')
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+    if (status === 'signed_in' || status === 'new_account') {
+      if (user && status === 'new_account' && !sharedTarget(url.search)) setModal({ type: 'profile', message: 'Hesabın hazır. İstersen profil bilgilerini tamamla.' })
+      else if (user) showNotice('Giriş yapıldı.')
       return
     }
-    const route = routes.find((item) => item.id === id)
-    if (route) openItem('route', route)
-    else showNotice('Paylaşılan rota bulunamadı.', true)
-  }, [loadState, routes, user])
+    const message = Object.hasOwn(oauthMessages, status) ? oauthMessages[status] : oauthMessages.failed
+    if (user) setModal({ type: 'profile', message })
+    else askLogin('login', message)
+  }, [loadState, user])
+
+  useEffect(() => {
+    const target = sharedTarget(window.location.search)
+    if (!target || loadState !== 'ready') return
+    const { id, type } = target
+    const visit = `${user?.id || 'guest'}:${type}:${id}`
+    if (openedSharedLink.current === visit) return
+    openedSharedLink.current = visit
+    setView(type === 'route' ? 'routes' : 'explore')
+    if (!user) {
+      setModal((current) => current?.type === 'account' ? current : { type: 'account', mode: 'login',
+        message: type === 'route' ? 'Paylaşılan rotayı açmak için giriş yap.' : 'Paylaşılan yeri açmak için giriş yap.' })
+      return
+    }
+    const shared = (type === 'route' ? routes : places).find((item) => item.id === id)
+    if (shared) openItem(type, shared)
+    else showNotice(type === 'route' ? 'Paylaşılan rota bulunamadı.' : 'Paylaşılan yer bulunamadı.', true)
+  }, [loadState, routes, places, user])
 
   function showNotice(message, error = false) {
     clearTimeout(noticeTimer.current)
@@ -198,17 +232,6 @@ function App() {
     showNotice(type === 'route' ? 'Rota yayımlandı.' : 'Yer rotaya eklendi.')
   }
 
-  async function copyRouteLink(route) {
-    const url = new URL('/', window.location.origin)
-    url.searchParams.set('rota', route.id)
-    try {
-      await navigator.clipboard.writeText(url.href)
-      showNotice('Rota bağlantısı kopyalandı.')
-    } catch {
-      setModal({ type: 'route-link', route, url: url.href })
-    }
-  }
-
   async function openActivity() {
     setActivityLoading(true)
     setActivityError('')
@@ -237,6 +260,11 @@ function App() {
   async function logout() {
     try {
       await api('auth/logout', {})
+      const url = new URL(window.location.href)
+      url.searchParams.delete('rota')
+      url.searchParams.delete('yer')
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+      openedSharedLink.current = ''
       setCatalog(initialCatalog)
       setFavorites(new Set())
       setActivity([])
@@ -319,13 +347,15 @@ function App() {
     </main>
     <footer className="shell footer"><span className="footer-brand"><Icon name="logo" size={17} />rota<span>.</span></span><span>Türkiye’de keşfedilecek yerler ve rotalar</span></footer>
     {modal?.type === 'account' && <Account key={modal.message || 'account'} initialMode={modal.mode || 'login'} message={modal.message} onClose={closeModal} onLogin={async () => { await loadCatalog(); closeModal(); showNotice('Giriş yapıldı.') }} />}
-    {modal?.type === 'profile' && user && <Dialog onClose={closeModal}><div className="dialog-content"><h2 id="dialog-title">Hesabım</h2><p>{user.name}</p><div className="detail-actions">{tripRoute && <button className="button secondary" onClick={() => setModal({ type: 'trip', route: tripRoute })}>Son gezim</button>}<button className="button secondary" onClick={logout}>Çıkış yap</button></div></div></Dialog>}
+    {modal?.type === 'profile' && user && <Profile message={modal.message} onClose={closeModal} onLogout={logout}
+      onSaved={(name) => setCatalog((current) => ({ ...current, user: { ...current.user, name } }))}
+      onTrip={tripRoute ? () => setModal({ type: 'trip', route: tripRoute }) : undefined} />}
     {modal?.type === 'activity' && <Activity items={activity} error={activityError} loading={activityLoading} onClose={closeModal} onRead={readActivity} onOpen={(notification) => {
       const item = catalog[collection(notification.kind)].find((entry) => entry.id === notification.itemId)
       if (item) openItem(notification.kind, item)
     }} />}
     {modal?.type === 'publish' && <PublishForm kind={modal.kind} routes={routes} routeId={modal.routeId} onClose={closeModal} onPublish={(item) => published(modal.kind, item)} />}
-    {modal?.type === 'route-link' && <Dialog onClose={closeModal}><div className="dialog-content"><h2 id="dialog-title">Rota bağlantısı</h2><p>{modal.route.name}</p><label className="reel-title">Bağlantı<input readOnly value={modal.url} onFocus={(event) => event.target.select()} /></label></div></Dialog>}
+    {modal?.type === 'share' && <ShareDialog type={modal.kind} item={modal.shared} onClose={closeModal} />}
     {modal?.type === 'trip' && <TripDialog key={modal.route.id} route={modal.route} stops={routeStops(modal.route, places)} tracker={tracker}
       previousRoute={tripRoute} onOpenPrevious={() => setModal({ type: 'trip', route: tripRoute })} onClose={closeModal} />}
     {detail && <Dialog key={`${modal.type}:${detail.id}`} className="detail-dialog" onClose={closeModal}>
@@ -339,7 +369,7 @@ function App() {
         {detail.source && <p className="detail-note">Rehber kaydı. Fotoğraf temsilidir. <a href={detail.source} target="_blank" rel="noreferrer">Yer bilgisi kaynağı <Icon name="diagonal" size={13} /></a></p>}
         <div className="detail-actions">
           {isRoute && <button className="button primary" onClick={() => setModal({ type: 'trip', route: detail })}><Icon name="route" size={18} />{tripRoute?.id === detail.id ? 'Gezi kaydını aç' : 'Rotayı takip et'}</button>}
-          {isRoute && <button className="button secondary" onClick={() => copyRouteLink(detail)}><Icon name="share" size={17} />Rota bağlantısı</button>}
+          <button className="button secondary" onClick={() => setModal({ type: 'share', kind: modal.type, shared: detail })}><Icon name="share" size={17} />Paylaş</button>
           <button className={`button secondary like-button ${detail.liked ? 'is-saved' : ''}`} disabled={liking} aria-pressed={detail.liked} onClick={() => like(modal.type, detail)}><Icon name="heart" size={18} />{detail.liked ? 'Beğenildi' : 'Beğen'}</button>
           {!detail.example && <a className="button secondary" target="_blank" rel="noreferrer" href={directions(detail, !isRoute)}><Icon name="logo" size={17} />Yol tarifi</a>}
           {!isRoute && routeOf(detail) && <button className="button secondary" onClick={() => openItem('route', routeOf(detail))}><Icon name="route" size={18} />{routeOf(detail).name}</button>}

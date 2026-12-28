@@ -328,6 +328,14 @@ h1, h2, h3, p { margin: 0; }
 .reel-progress progress { width: 100%; accent-color: var(--terracotta); }
 .reel-progress .text-action { justify-self: start; }
 
+.residence-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.social-auth { display: grid; gap: 8px; margin: 14px 0; padding-block: 10px; border-block: 1px solid var(--line); }
+.social-auth-buttons, .share-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.provider-button { min-width: 0; text-align: center; white-space: normal; }
+.social-auth p { margin: 0; }
+.profile-actions { margin-top: 14px; }
+.share-url { margin-top: 16px; }
+
 @media (max-width: 930px) {
   .nav button { gap: 5px; padding-inline: 8px; }
   .recommend-filters { grid-template-columns: 1fr; }

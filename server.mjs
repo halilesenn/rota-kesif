@@ -5,6 +5,7 @@ import { dirname, extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import { makeAuth } from './auth.mjs'
+import { makeOAuth } from './oauth.mjs'
 import { makeCommunity } from './community.mjs'
 import { regionOptions } from './regions.mjs'
 
@@ -87,6 +88,7 @@ export async function makeServer(frontend) {
     );
   `)
   const auth = makeAuth(db, { RequestError, json, readBody, development: Boolean(frontend) })
+  const oauth = makeOAuth(db, { auth, RequestError, json, readBody })
   const community = makeCommunity(db, { RequestError, json, readBody, readText, readImage, auth })
 
   const server = createServer(async (req, res) => {
@@ -97,7 +99,12 @@ export async function makeServer(frontend) {
       res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
       if (!frontend) res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
       if (pathname.startsWith('/api/')) {
+        const social = /^\/api\/auth\/(google|apple)\/(start|callback)$/.exec(pathname)
+        if (social?.[2] === 'callback') return await oauth.finish(req, res, url, social[1])
         if (req.method === 'POST') auth.checkOrigin(req)
+        if (social) return await oauth.start(req, res, social[1])
+        if (req.method === 'GET' && pathname === '/api/auth/providers') return json(res, 200, oauth.enabled)
+        if (pathname === '/api/auth/profile') return await auth.profile(req, res)
         if (req.method === 'GET' && pathname === '/api/regions') return json(res, 200, await regionOptions(url))
         const account = /^\/api\/auth\/(register|login|verify|logout)$/.exec(pathname)
         if (account) return await auth.handle(req, res, account[1])

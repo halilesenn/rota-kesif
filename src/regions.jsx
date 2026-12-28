@@ -35,6 +35,18 @@ function RegionField({ label, value, text, options, onSelect, onText, canType, o
   </div>
 }
 
+export function ResidenceFields({ provinceId, districtId, onSelect, disabled }) {
+  const provinces = useOptions('regions')
+  const districts = useOptions(provinceId ? `regions?province=${provinceId}` : '')
+  return <div className="region-picker residence-picker">
+    <RegionField label="Yaşadığın il" value={provinceId ?? ''} options={provinces} optional blocked={disabled}
+      onSelect={(value) => onSelect({ provinceId: value ? Number(value) : null, districtId: null })} />
+    <RegionField label="Yaşadığın ilçe" value={districtId ?? ''} options={districts} optional blocked={disabled || !provinceId}
+      onSelect={(value) => onSelect({ provinceId, districtId: value ? Number(value) : null })} />
+    {(provinces.error || districts.error) && <p className="form-error" role="status">Yerleşim listesi yüklenemedi.</p>}
+  </div>
+}
+
 export function RegionPicker({ onChange, mode = 'publish' }) {
   const [values, setValues] = useState({ province: '', district: '', neighborhood: '' })
   const [names, setNames] = useState({ province: '', district: '', neighborhood: '' })
