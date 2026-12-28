@@ -14,13 +14,7 @@ function cookie(req) {
   return /(?:^|;\s*)rota_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1]
 }
 
-export function makeAuth(db, { RequestError, json, readBody, development }) {
-  const appOrigin = process.env.ROTA_ORIGIN ? new URL(process.env.ROTA_ORIGIN).origin : null
-  const localMail = development && ['127.0.0.1', 'localhost', '::1'].includes(process.env.HOST || '127.0.0.1')
-  const secure = appOrigin?.startsWith('https:') || !localMail
-  const attempts = new Map()
-  let lastSweep = 0
-
+export function initializeAccounts(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
@@ -37,10 +31,19 @@ export function makeAuth(db, { RequestError, json, readBody, development }) {
       PRIMARY KEY (provider, subject), UNIQUE (provider, user_id)
     );
   `)
+}
+
+export function makeAuth(db, { RequestError, json, readBody, development, governance }) {
+  const appOrigin = process.env.ROTA_ORIGIN ? new URL(process.env.ROTA_ORIGIN).origin : null
+  const localMail = development && ['127.0.0.1', 'localhost', '::1'].includes(process.env.HOST || '127.0.0.1')
+  const secure = appOrigin?.startsWith('https:') || !localMail
+  const attempts = new Map()
+  let lastSweep = 0
+
   const profiles = makeProfiles(db, RequestError)
   const getByEmail = db.prepare('SELECT * FROM users WHERE email = ?')
   const getUser = db.prepare('SELECT id, name, email FROM users WHERE id = ?')
-  const getSession = db.prepare('SELECT u.id, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires > ? AND u.verified = 1')
+  const getSession = db.prepare('SELECT u.id, u.name, u.email, u.verified FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires > ? AND u.verified = 1')
   const addSession = db.prepare('INSERT INTO sessions (token, user_id, expires) VALUES (?, ?, ?)')
   const removeSession = db.prepare('DELETE FROM sessions WHERE token = ?')
   const cleanSessions = db.prepare('DELETE FROM sessions WHERE expires <= ?')
@@ -83,7 +86,10 @@ export function makeAuth(db, { RequestError, json, readBody, development }) {
 
   function user(req) {
     const session = sessionDigest(req)
-    return session ? getSession.get(session, Date.now()) || null : null
+    const account = session && getSession.get(session, Date.now())
+    if (!account) return null
+    const { role, suspended } = governance.permissions(account)
+    return suspended ? null : { id: account.id, name: account.name, ...(role !== 'member' && { role }) }
   }
 
   function signIn(req, res, id) {
@@ -120,13 +126,17 @@ export function makeAuth(db, { RequestError, json, readBody, development }) {
       const linked = findIdentity.get(provider, subject)
       if (linkSession) {
         const active = getSession.get(linkSession, Date.now())
-        if (!active) return { status: 'expired' }
+        if (!active || governance.permissions(active).suspended) return { status: 'expired' }
         if (linked?.user_id === active.id) return { status: 'linked' }
         if (linked || findConnection.get(provider, active.id)) return { status: 'connection_exists' }
         addIdentity.run(provider, subject, active.id)
         return { status: 'linked' }
       }
-      if (linked) return { status: 'signed_in', id: linked.user_id }
+      if (linked) {
+        const account = db.prepare('SELECT id, email, verified FROM users WHERE id = ?').get(linked.user_id)
+        if (!account?.verified || governance.permissions(account).suspended) return { status: 'suspended' }
+        return { status: 'signed_in', id: linked.user_id }
+      }
       if (!email) return { status: 'email_required' }
       if (getByEmail.get(email)) return { status: 'existing_account' }
       const id = randomUUID()
@@ -233,6 +243,7 @@ export function makeAuth(db, { RequestError, json, readBody, development }) {
       const key = await derive(password, stored ? Buffer.from(user.salt, 'hex') : dummySalt, 64, passwordOptions)
       if (stored?.length !== key.length || !timingSafeEqual(key, stored)) throw new RequestError(401, 'E-posta veya şifre hatalı.')
       if (!user.verified) throw new RequestError(403, 'Giriş yapmadan önce e-posta adresini doğrula.')
+      if (governance.permissions(user).suspended) throw new RequestError(403, 'Hesabın askıya alınmış.')
       signIn(req, res, user.id)
       return json(res, 200, { user: { id: user.id, name: user.name } })
     },

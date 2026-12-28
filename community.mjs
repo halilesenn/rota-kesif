@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { categories, experiences, routes, featuredPlaces } from './src/catalog.js'
+import { categories, experiences } from './src/catalog.js'
+import { routes, featuredPlaces } from './catalog-data.mjs'
 
-export function makeCommunity(db, { RequestError, json, readBody, readText, readImage, auth }) {
+export function makeCommunity(db, { RequestError, json, readBody, readText, readImage, auth, governance }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS routes (
       id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), name TEXT NOT NULL,
@@ -55,7 +56,8 @@ export function makeCommunity(db, { RequestError, json, readBody, readText, read
   const markRead = db.prepare('UPDATE like_activity SET read = 1 WHERE owner = ? AND read = 0')
   const addNote = db.prepare('INSERT INTO route_notes (route_id, author, body) VALUES (?, ?, ?)')
   const notes = db.prepare(`SELECT n.id, n.body, n.created_at AS createdAt, u.name AS author
-    FROM route_notes n JOIN users u ON u.id = n.author WHERE n.route_id = ? ORDER BY n.id DESC LIMIT 100`)
+    FROM route_notes n JOIN users u ON u.id = n.author
+    WHERE n.route_id = ? AND NOT EXISTS (SELECT 1 FROM hidden_notes h WHERE h.id = n.id) ORDER BY n.id DESC LIMIT 100`)
 
   const stats = (row) => ({ likes: row?.likes || 0, views: row?.views || 0, liked: Boolean(row?.liked) })
   const withPhoto = (kind, item) => {
@@ -64,10 +66,61 @@ export function makeCommunity(db, { RequestError, json, readBody, readText, read
     return { ...fields, ...JSON.parse(metadata || '{}'), image: `/api/photos/${kind}/${item.id}`, community: true }
   }
   const itemById = (kind, id) => kind === 'route' ? routes.find((r) => r.id === id) || getRoute.get(id) : featuredPlaces.find((p) => p.id === id) || getPlace.get(id)
-  const addStats = (kind, item, row) => ({ ...withPhoto(kind, item), ...stats(row) })
   const preview = ({ id, name, location, image, category, example, routeId, title, tagline, alt }) => ({
-    id, name, location, image, category, example, routeId, title, tagline, alt, preview: true,
+    id, name, location, image: image.startsWith('/images/') ? image : '/images/kapadokya.jpg', category, example, routeId, title, tagline, alt, preview: true,
   })
+  const getControl = (kind, id, controls) => controls.get(`${kind}:${id}`) || governance.defaultControl(kind, id)
+
+  function catalog() {
+    const controls = governance.controls()
+    function listing(kind, items) {
+      return items.map((item) => {
+        const control = getControl(kind, item.id, controls)
+        return { ...withPhoto(kind, item), ...control.changes, control }
+      })
+    }
+    const allRoutes = listing('route', [...routes, ...getRoutes.all()])
+    const allPlaces = listing('place', [...featuredPlaces, ...getPlaces.all()])
+    return { routes: allRoutes, places: allPlaces }
+  }
+
+  function isVisible(kind, id, item) {
+    return item && governance.control(kind, id).status === 'published' &&
+      (kind === 'route' || governance.control('route', item.routeId).status === 'published')
+  }
+
+  function publicCatalog(all = catalog()) {
+    const visible = new Set(all.routes.filter((item) => item.control.status === 'published').map((item) => item.id))
+    const byType = (kind, rows) => rows.filter((item) => governance.isPublic(kind, item.id, item.control))
+    return {
+      routes: byType('route', all.routes),
+      places: byType('place', all.places).filter((item) => visible.has(item.routeId)),
+    }
+  }
+
+  function guestCatalog(all = catalog()) {
+    const visible = new Set(all.routes.filter((item) => item.control.status === 'published').map((item) => item.id))
+    return {
+      user: null, unread: 0,
+      routes: all.routes.filter((item) => governance.isPublic('route', item.id, item.control)).map(preview),
+      places: all.places.filter((item, index) => item.control.status === 'published' && visible.has(item.routeId) &&
+        (index < 3 || governance.isPublic('place', item.id, item.control))).map(preview),
+    }
+  }
+
+  function memberItem(kind, item, row, control = governance.control(kind, item.id)) {
+    const { seoTitle, seoDescription, publicSummary, publicPreview, publicCoordinates, ...changes } = control.changes
+    return { ...withPhoto(kind, item), ...changes, ...stats(row) }
+  }
+
+  function savedItem(kind, item, user, create) {
+    const status = governance.settings().review && !user.role ? 'pending' : 'published'
+    governance.transaction(() => {
+      create()
+      if (status === 'pending') governance.setContent(kind, item.id, status)
+    })
+    return { ...memberItem(kind, item), moderationStatus: status }
+  }
 
   function requireUser(user) {
     if (!user) throw new RequestError(401, 'Devam etmek için doğrulanmış hesabınla giriş yap.')
@@ -108,15 +161,22 @@ export function makeCommunity(db, { RequestError, json, readBody, readText, read
     return [...new Set(body.tags)]
   }
 
-  return async function handle(req, res, path) {
+  async function handle(req, res, path) {
     const user = auth.user(req)
     if (path === '/api/bootstrap' && req.method === 'GET') {
-      if (!user) return json(res, 200, { user: null, routes: routes.slice(0, 3).map(preview), places: featuredPlaces.slice(0, 3).map(preview) })
+      if (!user) return json(res, 200, guestCatalog())
       const totals = new Map(counts.all(user.id).map((row) => [`${row.kind}:${row.item_id}`, row]))
+      const all = catalog()
+      const visibleRoutes = all.routes.filter(({ control }) => control.status === 'published')
+      const routeIds = new Set(visibleRoutes.map(({ id }) => id))
+      function visibleItem(kind, item) {
+        const { control, seoTitle, seoDescription, publicSummary, publicPreview, publicCoordinates, ...data } = item
+        return memberItem(kind, data, totals.get(`${kind}:${item.id}`), control)
+      }
       return json(res, 200, {
         user, unread: unread.get(user.id).count,
-        routes: [...routes, ...getRoutes.all()].map((item) => addStats('route', item, totals.get(`route:${item.id}`))),
-        places: [...featuredPlaces, ...getPlaces.all()].map((item) => addStats('place', item, totals.get(`place:${item.id}`))),
+        routes: visibleRoutes.map((item) => visibleItem('route', item)),
+        places: all.places.filter(({ control, routeId }) => control.status === 'published' && routeIds.has(routeId)).map((item) => visibleItem('place', item)),
       })
     }
     requireUser(user)
@@ -129,7 +189,8 @@ export function makeCommunity(db, { RequestError, json, readBody, readText, read
     }
     const photo = /^\/api\/photos\/(?:(route|place)\/)?([\da-f-]{36})$/.exec(path)
     if (photo && ['GET', 'HEAD'].includes(req.method)) {
-      const record = (photo[1] === 'route' ? getRoutePhoto : getPlacePhoto).get(photo[2])
+      const kind = photo[1] === 'route' ? 'route' : 'place'
+      const record = isVisible(kind, photo[2], itemById(kind, photo[2])) && (kind === 'route' ? getRoutePhoto : getPlacePhoto).get(photo[2])
       if (!record) throw new RequestError(404, 'Fotoğraf bulunamadı.')
       res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': record.photo.length, 'Cache-Control': 'private, no-store' })
       return res.end(req.method === 'HEAD' ? undefined : record.photo)
@@ -151,21 +212,20 @@ export function makeCommunity(db, { RequestError, json, readBody, readText, read
       const fields = [item.name, item.location, item.description, latitude, longitude, image]
       if (path === '/api/routes') {
         const metadata = JSON.stringify({ region, itinerary: getItinerary(body) })
-        createRoute.run(item.id, user.id, ...fields, metadata)
-        return json(res, 201, addStats('route', { ...item, metadata }))
+        return json(res, 201, savedItem('route', { ...item, metadata }, user, () => createRoute.run(item.id, user.id, ...fields, metadata)))
       }
-      if (typeof body.routeId !== 'string' || !itemById('route', body.routeId)) throw new RequestError(400, 'Bir rota seç.')
+      if (typeof body.routeId !== 'string' || !isVisible('route', body.routeId, itemById('route', body.routeId))) throw new RequestError(400, 'Yayında olan bir rota seç.')
       if (!categories.slice(1).some((category) => category.id === body.category)) throw new RequestError(400, 'Bir kategori seç.')
       const metadata = JSON.stringify({ region, tags: getTags(body) })
-      createPlace.run(item.id, user.id, body.routeId, body.category, ...fields, metadata)
-      return json(res, 201, addStats('place', { ...item, routeId: body.routeId, category: body.category, metadata }))
+      return json(res, 201, savedItem('place', { ...item, routeId: body.routeId, category: body.category, metadata }, user,
+        () => createPlace.run(item.id, user.id, body.routeId, body.category, ...fields, metadata)))
     }
     const match = /^\/api\/(routes|places)\/([\w-]{1,80})\/(view|like|notes)$/.exec(path)
     if (!match || req.method !== 'POST') throw new RequestError(404, 'Sayfa bulunamadı.')
     const [, collection, id, operation] = match
     const kind = collection === 'routes' ? 'route' : 'place'
     const item = itemById(kind, id)
-    if (!item) throw new RequestError(404, 'İçerik bulunamadı.')
+    if (!isVisible(kind, id, item)) throw new RequestError(404, 'İçerik bulunamadı.')
     if (operation === 'view') {
       setViewed.run(kind, id, user.id)
     } else if (operation === 'like') {
@@ -186,8 +246,10 @@ export function makeCommunity(db, { RequestError, json, readBody, readText, read
       const body = await readBody(req)
       addNote.run(id, user.id, readText(body, 'body', 500, 'Ziyaretçi notu'))
     }
-    const result = addStats(kind, item, countOne.get(user.id, kind, id))
+    const result = memberItem(kind, item, countOne.get(user.id, kind, id))
     if (kind === 'route') result.notes = notes.all(id)
     return json(res, 200, result)
   }
+
+  return { handle, catalog, publicCatalog, guestCatalog, itemById, coordinates }
 }

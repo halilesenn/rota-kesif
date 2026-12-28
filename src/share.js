@@ -1,6 +1,8 @@
 const shareId = /^[a-z0-9][a-z0-9-]{0,79}$/
 
-export function sharedTarget(query) {
+export function sharedTarget(query, pathname = '') {
+  const match = /^\/(rotalar|yerler)\/([a-z0-9][a-z0-9-]{0,79})$/.exec(pathname)
+  if (match) return { type: match[1] === 'rotalar' ? 'route' : 'place', id: match[2] }
   const params = new URLSearchParams(query)
   const route = params.get('rota')
   const place = params.get('yer')
@@ -16,6 +18,7 @@ export function sharedPath(target) {
 }
 
 export function safeReturnPath(value) {
+  if (value === '/yonetim') return value
   if (typeof value !== 'string' || value.length > 150 || !value.startsWith('/?')) return '/'
   return sharedPath(sharedTarget(value.slice(1)))
 }

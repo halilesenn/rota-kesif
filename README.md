@@ -65,6 +65,32 @@ Bir rota ayrıntısında **Rotayı takip et** düğmesini aç. **GPS ile başla*
 - **Öneriler** bölge ve deneyim etiketine göre süzer. Kahvaltı, doğa, manzara, akşam yemeği ve konaklama seçenekleri Rota’daki beğeni veya görüntüleme sayısına göre sıralanır. Beğeni bulunmayan sonuçlarda bu durum gösterilir.
 - **Sapanca seçkisi** sabah kahvaltısı, gündüz göl kıyısı ve akşam konaklama için ayrı duraklar gösterir. Bilgiler işletme ve kurum kaynaklarına dayanır, fotoğraflar temsilidir. [Sopeli](https://sopeli.com.tr/), [Nevras](https://nevrasrestaurant.com/), [Sapanca Kaymakamlığı](https://www.sapanca.gov.tr/sapanca-golu1), [DİDİ Otel](https://www.sapancadidiotel.com/), [Richmond Nua](https://www.richmondnua.com/lokasyon-iletisim/)
 
+## Yönetim paneli
+
+`ROTA_ADMIN_EMAILS` ayarına yönetici olacak doğrulanmış Rota e-posta adreslerini virgülle ayırarak yaz. Sunucuyu yeniden başlat, listedeki hesabınla giriş yap ve **Yönetim paneli** bağlantısını veya `/yonetim` adresini aç.
+
+| Rol | Yetkiler |
+| --- | --- |
+| Üye | Rota ve durak paylaşımı, ziyaretçi notları, beğeni ve kişisel profil |
+| Editör | Rota ve durak ekleme, metin ve konum düzenleme, yayın onayı, içerik ve not moderasyonu, arama ön izlemeleri |
+| Yönetici | Editör yetkileri, üye erişimini askıya alma, editör atama, site ve arama ayarları, işlem geçmişi |
+
+Yönetim yetkileri her istekte sunucuda kontrol edilir. Yönetici ataması sunucu ayarından yapılır. Üye listesinde e-posta maskelenir. Telefon ve ikamet bilgileri hesap sahibinin profilinde kalır. Askıya alma mevcut oturumları kapatır. Gizlenen rotaların durakları ve üye fotoğrafları da kataloğun dışına çıkarılır. Yönetici **Site ve arama** bölümünde üye paylaşımları için yayın öncesi incelemeyi açabilir. Yönetim işlemleri geçmişe kaydedilir. [OWASP erişim denetimi](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
+
+```sh
+npm test
+npm run build
+npm start
+```
+
+### SEO ve GEO
+
+React ana sayfayı, rota listesini ve herkese açılmış rehber ön izlemelerini Node.js üzerinde oluşturur. Üye ayrıntıları, notlar ve yönetim paneli arama dizinine giremez. **Site ve arama** bölümünde site adı, varsayılan arama başlığı ve açıklaması, paylaşım görseli, Search Console doğrulama kodu ve dizine açma tercihi yönetilir. Editörler içerik bazında herkese açık özet ve arama alanları tanımlayabilir.
+
+Canlı ortamın `ROTA_ORIGIN` değeri HTTPS olarak ayarlandığında herkese açık sayfalar için kanonik adresler, Open Graph, X kartları ve JSON-LD üretilir. Rehberin yayımlanmış konumu ve kaynak bağlantıları yapılandırılmış veriye yansır. Kesin koordinatlar yalnızca editör açıkça ön izlemeye eklediğinde gösterilir. `/sitemap.xml` yalnızca dizine uygun sayfaları listeler ve `/robots.txt` arama botlarına site haritasını bildirir. Dizine açma tercihi kapatılırsa dizine uygunluk işareti kaldırılır ve site haritası boş döner. Search Console doğrulaması ve site haritası bildirimi canlı alan adıyla gerçekleştirilir. [JavaScript SEO](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics), [Site haritaları](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap), [Google üretken arama rehberi](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide)
+
+Yönetim ekranı ayrı bir istemci paketi olarak gerektiğinde yüklenir. Sürüm kimlikli JS ve CSS dosyaları uzun süre önbelleğe alınır. Üretimde HTML, JS ve CSS destekleyen istemcilere gzip ile sunulur.
+
 ## Rehber rotaları
 
 Bu rotalar ve sıralı durakları, üye girişiyle **Rotalar** bölümünden açılabilir. Her durağın ayrıntısında bilgi kaynağı ve yol tarifi yer alır. Gezi sıraları Rota’nın önerisidir. Durakların temsili görselleri yerleşik ImageGen ile oluşturulmuştur.

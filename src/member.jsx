@@ -7,7 +7,7 @@ import { sharedPath, sharedTarget, socialLinks } from './share.js'
 
 const providers = [{ id: 'google', name: 'Google' }, { id: 'apple', name: 'Apple' }]
 const emptyResidence = { provinceId: null, districtId: null }
-const returnPath = () => sharedPath(sharedTarget(window.location.search))
+const returnPath = () => window.location.pathname === '/yonetim' ? '/yonetim' : sharedPath(sharedTarget(window.location.search, window.location.pathname))
 
 function SocialAuthButtons({ link = false, connected = [], disabled, onError }) {
   const [settings, setSettings] = useState(null)
