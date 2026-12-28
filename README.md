@@ -55,6 +55,15 @@ Bir rota ayrıntısında **Rotayı takip et** düğmesini aç. **GPS ile başla*
 - **Öneriler** bölge ve deneyim etiketine göre süzer. Kahvaltı, doğa, manzara, akşam yemeği ve konaklama seçenekleri Rota’daki beğeni veya görüntüleme sayısına göre sıralanır. Beğeni bulunmayan sonuçlarda bu durum gösterilir.
 - **Sapanca seçkisi** sabah kahvaltısı, gündüz göl kıyısı ve akşam konaklama için ayrı duraklar gösterir. Bilgiler işletme ve kurum kaynaklarına dayanır, fotoğraflar temsilidir. [Sopeli](https://sopeli.com.tr/), [Nevras](https://nevrasrestaurant.com/), [Sapanca Kaymakamlığı](https://www.sapanca.gov.tr/sapanca-golu1), [DİDİ Otel](https://www.sapancadidiotel.com/), [Richmond Nua](https://www.richmondnua.com/lokasyon-iletisim/)
 
+## Rehber rotaları
+
+Bu rotalar ve sıralı durakları, üye girişiyle **Rotalar** bölümünden açılabilir. Her durağın ayrıntısında bilgi kaynağı ve yol tarifi yer alır. Gezi sıraları Rota’nın önerisidir. Durakların temsili görselleri yerleşik ImageGen ile oluşturulmuştur.
+
+- **Bursa Tarihî Merkez Yürüyüşü** Ulu Cami, Koza Han ve Yeşil Türbe. [Bursa İl Kültür ve Turizm Müdürlüğü](https://bursa.ktb.gov.tr/TR-158320/bursa-ulu-cami.html), [Koza Han](https://visitbursa.org.tr/tr/mekanlar/koza-han-118), [Yeşil Türbe](https://visitbursa.org.tr/tr/mekanlar/yesil-turbe-42)
+- **Efes ve Selçuk Arkeoloji Rotası** Efes Örenyeri, Efes Müzesi ve Ayasuluk Tepesi. [Efes Örenyeri](https://muze.gov.tr/muze-detay?SectionId=EFS01&distId=EFS), [Efes Müzesi](https://kvmgm.ktb.gov.tr/TR-44104/izmir-efes-muze-mudurlugu.html), [Ayasuluk Kalesi](https://muze.gov.tr/muze-detay?distId=MRK&sectionId=IAO01)
+- **Bolu Orman Gölleri Rotası** Abant Gölü, Gölcük ve Yedigöller. [Abant Gölü Millî Parkı](https://bolge9.tarimorman.gov.tr/Sayfalar/Detay.aspx?TermId=dcbda54d-586f-4170-8f13-9bd6f4df4eed&TermSetId=368e785b-af33-487d-a98d-c11d5495130b&UrlSuffix=203), [Gölcük Tabiat Parkı](https://bolge9.tarimorman.gov.tr/Menu/55/Bolu-Golcuk-Tabiat-Parki), [Yedigöller](https://bolu.gov.tr/yedigoller-milli-parki)
+- **Göbeklitepe’den Balıklıgöl’e** Göbeklitepe, Şanlıurfa Arkeoloji Müzesi ve Balıklıgöl. [Göbeklitepe](https://www.muze.gov.tr/muze-detay?DistId=SGT&SectionId=SGT01), [Şanlıurfa Arkeoloji Müzesi](https://muze.gov.tr/muze-detay?distId=SUM&sectionId=SUM02), [Şanlıurfa Valiliği](https://www.sanliurfa.gov.tr/balikligol2)
+
 ## Görseller
 
 Temsili gezi görselleri yerleşik ImageGen ile üretildi ve `public/images/` altında JPEG olarak kaydedildi. Örnek işletmeler kartlarda ayrıca işaretlenir.
@@ -63,6 +72,7 @@ Temsili gezi görselleri yerleşik ImageGen ile üretildi ve `public/images/` al
 - `goreme.jpg`, `teras.jpg`, `magara-otel.jpg`, `kahve.jpg`, `kas.jpg` ve `istanbul.jpg` için Göreme Açık Hava Müzesi, Kapadokya teras restoranı, mağara oteli, kahve terası, Kaş kıyısı ve Galata manzarası içeren altı panelli fotoğraf dizisi istendi.
 - `sapanca.jpg`, `sapanca-kahvalti.jpg` ve `sapanca-konaklama.jpg` için Sapanca Gölü kıyısı, açık havada Türk kahvaltısı ve gölü gören bir butik konaklama bahçesini gösteren üç ayrı temsili seyahat fotoğrafı istendi.
 - `sapanca-nevras.jpg` ve `sapanca-richmond.jpg` için göle yukarıdan bakan bir kahvaltı terası ve gün batımında göl kıyısında bir otel bahçesi istendi. Görseller işletmelerin gerçek fotoğrafları değildir.
+- Bursa ve Selçuk görselleri için tarihî cami, han, türbe, antik kent, müze ve bazilika sahneleri istendi. Bolu ve Şanlıurfa görselleri için üç göl manzarası, Göbeklitepe, bir arkeoloji müzesi galerisi ve Balıklıgöl istendi. On iki JPEG, durak kimlikleriyle `public/images/` altında kaydedildi.
 
 ## Lisans
 

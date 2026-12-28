@@ -12,6 +12,6 @@ export async function api(path, data) {
 export function directions(item, isPlace = false) {
   const destination = item.latitude != null && item.longitude != null
     ? `${item.latitude},${item.longitude}`
-    : isPlace ? `${item.name}, ${item.location}` : item.location
+    : item.directionsDestination || (isPlace ? `${item.name}, ${item.location}` : item.location)
   return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination, dir_action: 'navigate' })}`
 }

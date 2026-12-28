@@ -1,3 +1,5 @@
+import { guidePlaces, guideRoutes } from './guide-routes.js'
+
 export const categories = [
   { id: 'all', name: 'Tümü', icon: 'grid' },
   { id: 'visit', name: 'Gezilecek Yerler', singular: 'Gezilecek yer', icon: 'mountain' },
@@ -40,6 +42,7 @@ export const routes = [
     region: { province: 'Sakarya', district: 'Sapanca' },
     image: '/images/sapanca.jpg', alt: 'Sapanca Gölü ve ağaçlık yamaçlardan ilham alan temsili manzara',
   },
+  ...guideRoutes,
 ]
 
 const image = (name) => `/images/${name}.jpg`
@@ -104,4 +107,5 @@ export const featuredPlaces = [
     description: 'Rüstempaşa’da göl kıyısında, spa odaklı konaklama seçeneği. Kırkpınar’da kalmak yerine göl kenarında konaklamak isteyenler için alternatif.',
     source: 'https://www.richmondnua.com/lokasyon-iletisim/',
   },
+  ...guidePlaces,
 ]
